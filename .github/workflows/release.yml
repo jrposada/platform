@@ -187,11 +187,12 @@ jobs:
           body=''
           for _ in $(seq 24); do
             body=$(curl -fsS --max-time 5 "$URL" || true)
-            if [[ $body == '{"status":"ok"}' ]]; then
+            # A body without a version (an image from before /health reported it, e.g. a rollback) passes on status alone.
+            if jq -e --arg v "$VERSION" '.status == "ok" and (.version == null or .version == $v)' <<<"$body" >/dev/null 2>&1; then
               echo "Healthy: $body"
               exit 0
             fi
             sleep 5
           done
-          echo "::error::$URL did not return {\"status\":\"ok\"} within 2 minutes. Last response: '$body'"
+          echo "::error::$URL did not return status ok with version $VERSION within 2 minutes. Last response: '$body'"
           exit 1
