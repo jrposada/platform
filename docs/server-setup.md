@@ -86,7 +86,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod --env-file releas
 
 Wait until Caddy logs that it obtained the certificate for `<host>`.
 
-On a first start Keycloak answers `/auth` with 502 for about 1–2 minutes while it starts and imports the realm. Once the stack is up, `https://<host>/health` returns `{"status":"ok"}`.
+On a first start Keycloak answers `/auth` with 502 for about 1–2 minutes while it starts and imports the realm. Once the stack is up, `https://<host>/health` returns `{"status":"ok","version":"<version>"}`, the release deployed.
 
 ## 6. Create your account
 
