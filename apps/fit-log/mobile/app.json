@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "FIT Log",
+    "slug": "fit-log-app-mobile",
+    "scheme": "fitlog",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app requires access to the camera to take photos of climbing problems.",
+        "NSPhotoLibraryUsageDescription": "This app requires access to the photo library to select images of climbing problems.",
+        "NSMicrophoneUsageDescription": "This app requires access to the microphone to record videos of climbing problems."
+      },
+      "bundleIdentifier": "jrposada.fitlogappmobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0b1326"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "jrposada.fitlogappmobile"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "$(PRODUCT_NAME) app requires access to the photo library to select images of climbing problems.",
+          "cameraPermission": "$(PRODUCT_NAME) app requires access to the camera to take photos of climbing problems.",
+          "microphonePermission": "$(PRODUCT_NAME) app requires access to the microphone to record videos of climbing problems."
+        }
+      ],
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0b1326"
+        }
+      ]
+    ]
+  }
+}

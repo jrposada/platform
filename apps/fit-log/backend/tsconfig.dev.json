@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../../..",
+    "verbatimModuleSyntax": false,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "paths": {
+      "@jrposada/server-api/*": ["../../../packages/server/api/src/*"],
+      "@jrposada/server-jobs/*": ["../../../packages/server/jobs/src/*"],
+      "@jrposada/contract/*": ["../../../packages/contract/src/*"],
+      "@jrposada/server-auth/*": ["../../../packages/server/auth/src/*"],
+      "@jrposada/server-logger/*": ["../../../packages/server/logger/src/*"],
+      "@jrposada/server-database/*": [
+        "../../../packages/server/database/src/*"
+      ],
+      "@jrposada/fit-log-shared/*": ["../shared/src/*"]
+    }
+  }
+}
