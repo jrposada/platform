@@ -42,10 +42,10 @@ Merging to `main` deploys immediately; there is no approval step. If the release
 ```bash
 gh run list --workflow release.yml --branch main --limit 1   # completed, success
 gh release view                                              # the new fit-log-backend@X.Y.Z
-curl https://api.jrposada.dev/health                         # {"status":"ok"}
+curl https://api.jrposada.dev/health                         # {"status":"ok","version":"X.Y.Z"}
 ```
 
-`/health` does not report the version. If the run is green but skipped its `image` and `deploy` jobs, nothing was released and the old version is still running.
+`/health` reports the running version; the Release run's Health check already requires it to match. If the run is green but skipped its `image` and `deploy` jobs, nothing was released and the old version is still running.
 
 To check login and the API too, see [detailed checks](infrastructure.md#detailed-checks).
 
