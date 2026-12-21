@@ -1,13 +1,11 @@
 import { toRequestHandler } from '@jrposada/server-api/to-request-handler';
 
-import pkg from '../../../../package.json' with { type: 'json' };
+import { appVersion } from '../../../infrastructure/app-version.ts';
 
 const handler = toRequestHandler(async () => {
-  const version = pkg.version;
-
   return {
     statusCode: 200,
-    body: { success: true, data: version },
+    body: { success: true, data: appVersion },
   };
 });
 

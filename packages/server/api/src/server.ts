@@ -17,13 +17,19 @@ export type ServerOptions = {
   jsonLimit?: string;
   /** Adds the app's routes. Runs on start, before `/health` is added. */
   setup: (app: Express) => void | Promise<void>;
+  /** Release version reported by `/health`. Omitted: `/health` returns `{ status: 'ok' }` only. */
+  version?: string;
 };
 
 /**
  * The Express server every backend runs: CORS, trace ids, JSON bodies and
- * `GET /health`, listening on `PORT` (default 3100).
+ * `GET /health` (with `version` when given), listening on `PORT` (default 3100).
  */
-export function createServer({ jsonLimit, setup }: ServerOptions): Lifecycle {
+export function createServer({
+  jsonLimit,
+  setup,
+  version,
+}: ServerOptions): Lifecycle {
   let server: Server | undefined;
 
   async function start(): Promise<void> {
@@ -36,7 +42,9 @@ export function createServer({ jsonLimit, setup }: ServerOptions): Lifecycle {
     await setup(app);
 
     app.get('/health', (_req, res) => {
-      res.json({ status: 'ok' });
+      res.json(
+        version === undefined ? { status: 'ok' } : { status: 'ok', version }
+      );
     });
 
     const port = process.env.PORT || 3100;

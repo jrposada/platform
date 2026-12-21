@@ -218,6 +218,11 @@ RUN pnpm --filter "@jrposada/fit-log-backend..." run build
 ##
 FROM node:22-bookworm-slim AS production
 
+# Release version, passed by release.yml's image job and reported by /health.
+# Declared only in this stage so the build stages stay cached across releases.
+ARG APP_VERSION
+ENV APP_VERSION=$APP_VERSION
+
 WORKDIR /repo
 COPY --from=production-builder /repo /repo
 
