@@ -120,6 +120,8 @@ jobs:
     # !cancelled(): a manual run skips release and image, which would otherwise skip this job too.
     if: ${{ !cancelled() && (inputs.version != '' || (needs.image.result == 'success' && github.ref_name == 'main')) }}
     runs-on: ubuntu-24.04
+    # The VPS secrets (VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_KNOWN_HOSTS) live in this environment.
+    environment: production
     permissions:
       contents: read
     env:
