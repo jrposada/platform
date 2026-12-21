@@ -1,6 +1,7 @@
 import { createServer as createCoreServer } from '@jrposada/server-api/server';
 import express from 'express';
 
+import { appVersion } from '../infrastructure/app-version.ts';
 import type { Lifecycle } from '../infrastructure/lifecycle.ts';
 import { FilesService } from '../services/files.ts';
 import { router } from './routes/router.ts';
@@ -8,6 +9,7 @@ import { router } from './routes/router.ts';
 export function createServer(): Lifecycle {
   return createCoreServer({
     jsonLimit: '512mb',
+    version: appVersion,
     async setup(app) {
       await FilesService.ensureDirectories();
 
