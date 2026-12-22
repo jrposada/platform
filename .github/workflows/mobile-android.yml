@@ -39,6 +39,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The release bundle reads the workspace packages from their dist/.
+      - run: pnpm build:deps
+
       # The production URLs are public. The release bundle reads .env.production.
       - run: cp .example.env.production .env.production
 
