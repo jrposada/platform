@@ -1,28 +1,20 @@
+// babel-preset-expo inlines only literal `process.env.EXPO_PUBLIC_*` reads into
+// release bundles, so each variable is read here by its full name rather than
+// through a computed key.
+const ENV_VARIABLES: Record<string, string | undefined> = {
+  PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
+};
+
 function getEnvVariable(key: string): string {
-  // Try process.env first (Expo apps and Node.js environments)
-  if (
-    typeof process !== 'undefined' &&
-    process.env &&
-    process.env[`EXPO_${key}`] !== undefined
-  ) {
-    return process.env[`EXPO_${key}`]!;
+  const value = Object.hasOwn(ENV_VARIABLES, key)
+    ? ENV_VARIABLES[key]
+    : undefined;
+
+  if (value === undefined) {
+    throw new Error(`Environment variable ${key} is not defined`);
   }
 
-  // Try Vite's import.meta.env (web apps only)
-  // Using indirect eval to avoid Hermes parse errors
-  const globalEval = eval;
-  try {
-    const metaEnv = globalEval(
-      'typeof import.meta !== "undefined" && import.meta.env'
-    );
-    if (metaEnv && typeof metaEnv === 'object' && `VITE_${key}` in metaEnv) {
-      return metaEnv[`VITE_${key}`];
-    }
-  } catch {
-    // import.meta not supported in this environment
-  }
-
-  throw new Error(`Environment variable ${key} is not defined`);
+  return value;
 }
 
 export { getEnvVariable };
