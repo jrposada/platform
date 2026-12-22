@@ -32,7 +32,7 @@ Each install (and every 7 days):
    pnpm ios:device
    ```
 
-   It builds a Release build, which bundles the JavaScript into the app, so it runs without the dev server.
+   It builds a Release build, which bundles the JavaScript into the app, so it runs without the dev server. It first builds the workspace packages the app imports (`pnpm build:deps`), since the release bundle reads them from their `dist/`.
 
 7. The first time only: on the iPhone, open **Settings → General → VPN & Device Management**, tap your Apple ID and **Trust**.
 
@@ -76,6 +76,7 @@ Set `ANDROID_KEY_ALIAS` to `fit-log`. Without a separate key password, `ANDROID_
 For a local build, with `.env.production` in place:
 
 ```bash
+pnpm build:deps
 GOOGLE_MAPS_ANDROID_API_KEY=<key> npx expo prebuild -p android
 npx expo run:android --variant release
 ```
