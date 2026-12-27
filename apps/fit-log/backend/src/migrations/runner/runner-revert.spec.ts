@@ -83,6 +83,19 @@ describe('down', () => {
     expect(await idsIn('_migrations')).toEqual([B]);
   });
 
+  it('logs what it reverted', async () => {
+    const runner = runnerWith(dataMigration(B));
+    await runner.up();
+    log.info.mockClear();
+
+    await runner.down({ yes: true });
+
+    expect(log.info.mock.calls).toEqual([
+      [`Reverting ${B} (data)`],
+      [`Reverted ${B}`],
+    ]);
+  });
+
   it('passes the stored state', async () => {
     const down = vi.fn(async () => {});
     const up = async () => ({ inserted: true });

@@ -213,6 +213,22 @@ describe('up', () => {
     expect(up).toHaveBeenCalledTimes(2);
   });
 
+  it('logs what it applied', async () => {
+    await runnerWith(dataMigration(A)).up();
+
+    expect(log.info.mock.calls).toEqual([
+      [`Applying ${A} (data)`],
+      [`Applied ${A}`],
+    ]);
+  });
+
+  it('warns about nothing in an ordinary run', async () => {
+    await runnerWith(dataMigration(A)).up();
+    await runnerWith(dataMigration(A), dataMigration(B)).up();
+
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
   it('prefixes what a migration logs with its id', async () => {
     const migration = dataMigration(A, {
       up: async (context) => context.log('hello'),

@@ -37,7 +37,10 @@ export type Runner = {
   up(): Promise<string[]>;
   /** Reverts the last applied migration. */
   down(options: { yes: boolean }): Promise<RevertResult>;
-  /** Reverts the last batch, newest first. */
+  /**
+   * Reverts the last batch, newest first. An incomplete migration of an older
+   * batch goes first, on its own.
+   */
   rollback(options: { yes: boolean }): Promise<RevertResult>;
   /** Every migration, on disk or in the changelog, sorted by id. */
   status(): Promise<MigrationStatus[]>;
@@ -286,11 +289,14 @@ export function createRunner({
     down: (options) => revert((lastFirst) => lastFirst.slice(0, 1), options),
 
     rollback: (options) =>
-      revert(
-        (lastFirst) =>
-          lastFirst.filter(({ batch }) => batch === lastFirst[0]?.batch),
-        options
-      ),
+      revert((lastFirst) => {
+        const last = lastFirst[0];
+        // Only an incomplete migration comes before a higher batch. The rest
+        // of its batch may be what that higher batch builds on.
+        return lastFirst.some(({ batch }) => last && batch > last.batch)
+          ? lastFirst.slice(0, 1)
+          : lastFirst.filter(({ batch }) => batch === last?.batch);
+      }, options),
 
     up: () =>
       withLock(async (lock) => {

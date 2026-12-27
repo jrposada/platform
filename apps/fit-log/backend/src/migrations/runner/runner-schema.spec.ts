@@ -380,6 +380,76 @@ describe('rollback', () => {
   );
 });
 
+describe.each(['applying', 'reverting'])(
+  'an incomplete migration (%s) older than the last batch',
+  (status) => {
+    const all = [dataMigration(A), schemaMigration(B), dataMigration(C)];
+
+    async function recorded() {
+      const entries = await changelog(database.db)
+        .find()
+        .sort({ _id: 1 })
+        .toArray();
+      return entries.map(({ _id, status, batch }) => [_id, status, batch]);
+    }
+
+    // An older image, without B, applied C after B failed.
+    beforeEach(async () => {
+      await runnerWith(dataMigration(A), schemaMigration(B, { up: boom }))
+        .up()
+        .catch(() => {});
+      await runnerWith(dataMigration(A), dataMigration(C)).up();
+      if (status === 'reverting') {
+        await runnerWith(
+          dataMigration(A),
+          schemaMigration(B, { down: boom }),
+          dataMigration(C)
+        )
+          .down({ yes: true })
+          .catch(() => {});
+      }
+      expect(await recorded()).toEqual([
+        [A, 'applied', 1],
+        [B, status, 1],
+        [C, 'applied', 2],
+      ]);
+    });
+
+    it('is all that rollback reverts, before the highest batch', async () => {
+      const runner = runnerWith(...all);
+
+      await expect(runner.rollback({ yes: true })).resolves.toEqual({
+        confirmed: true,
+        ids: [B],
+      });
+      expect(await statuses()).toEqual({ [A]: 'applied', [C]: 'applied' });
+
+      await expect(runner.rollback({ yes: true })).resolves.toEqual({
+        confirmed: true,
+        ids: [C],
+      });
+      expect(await statuses()).toEqual({ [A]: 'applied' });
+    });
+
+    it('is all that rollback lists without yes', async () => {
+      const before = await recorded();
+
+      await expect(
+        runnerWith(...all).rollback({ yes: false })
+      ).resolves.toEqual({ confirmed: false, ids: [B] });
+
+      expect(await recorded()).toEqual(before);
+    });
+
+    it('is what down reverts first', async () => {
+      await expect(runnerWith(...all).down({ yes: true })).resolves.toEqual({
+        confirmed: true,
+        ids: [B],
+      });
+    });
+  }
+);
+
 describe('refusing a revert', () => {
   it('keeps a non-empty collection and the entry as they were', async () => {
     const runner = runnerWith(createWidgets);
