@@ -50,4 +50,24 @@ export default [
       ],
     },
   },
+  {
+    // An allowlist, so it also covers the frontend packages above.
+    files: ['src/migrations/files/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex:
+                '^(?!\\.\\./\\.\\./runner/migration\\.ts$)(?!\\./(?!.*\\.\\.)).*',
+              message:
+                'A migration imports only runner/migration.ts and its own folder: anything else can change after it was applied.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
