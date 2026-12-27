@@ -16,7 +16,7 @@ Only Caddy publishes ports (80, 443). Mongo, Redis, Postgres and Keycloak are re
 
 The stack is the platform's, not one product's, and lives in `infra/`: `infra/docker-compose.prod.yml`, `infra/caddy/Caddyfile` and `infra/keycloak/realm-export.prod.json`. Caddy, Mongo, Redis and Keycloak run once and are shared. Each product adds its own backend service (`fit-log-backend` today), its routes in the Caddyfile, and its own Mongo database. The local dev stack sits beside it in `infra/docker-compose.dev.yml` and `infra/keycloak/realm-export.dev.json` and is never deployed.
 
-On the VPS the stack still runs from `/opt/fit-log/backend`. The compose file pins the project name to `backend` (`name: backend`), so its volumes stay `backend_<volume>` wherever the folder is. Moving the folder later (for example to `/opt/platform`) only needs the files and `.env.prod` moved, plus the path updated in `release.yml` and `deploy-backend.sh`.
+On the VPS the stack still runs from `/opt/fit-log/backend`. The compose file pins the project name to `backend` (`name: backend`), so its volumes stay `backend_<volume>` wherever the folder is. Moving the folder later (for example to `/opt/platform`) only needs the files, `.env.prod` and `mongo-dumps` moved, plus the path updated in `release.yml` and `deploy-backend.sh`.
 
 The backend image is `ghcr.io/jrposada/fit-log-backend`. The **Release** workflow (`.github/workflows/release.yml`) builds it; it is never built on the VPS. Every release is tagged `:X.Y.Z`; `:latest` is the last `main` release and `:beta` the last `beta` prerelease. The GHCR package is public, so the VPS pulls it without `docker login`. The image carries its version in `APP_VERSION` (a build-arg from the `image` job), and `/health` reports it; an image built without it reports `0.0.0`.
 
@@ -26,7 +26,7 @@ The deploy job reads the four VPS secrets (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
 
 ## Environment variables
 
-`docker-compose.prod.yml` reads `.env.prod`, both for compose interpolation (`--env-file`) and as the backend's `env_file`. `release.env` holds the deployed version (`BACKEND_TAG=<version>`), so manual compose commands need both `--env-file` flags. Variables for `.env.prod`:
+`docker-compose.prod.yml` reads `.env.prod`, both for compose interpolation (`--env-file`) and as the backend's `env_file`. `release.env` holds the deployed version (`BACKEND_TAG=<version>`), written only once the migrations succeeded, so manual compose commands need both `--env-file` flags. Variables for `.env.prod`:
 
 | Variable                     | Description                                                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -48,7 +48,9 @@ The deploy job reads the four VPS secrets (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
 
 ## Backups
 
-Weekly Hostinger backups are on. Nothing else backs up Mongo, Keycloak users or uploads.
+Weekly Hostinger backups are on and cover the whole server. Nothing else backs up Keycloak users or uploads.
+
+Every deploy also dumps all of Mongo before it migrates, to `/opt/fit-log/backend/mongo-dumps/<UTC date>-before-<version>.archive.gz`, and keeps the newest 5. Only the `deploy` user (and root) can open the folder. The dumps sit on the same disk as the database: they can undo a bad migration, not a lost server. See [restore a dump](deploy.md#restore-a-dump).
 
 ## Detailed checks
 
