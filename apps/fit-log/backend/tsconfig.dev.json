@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.json",
+  /* Unlike the build, also checks specs. */
+  "exclude": [],
   "compilerOptions": {
     "rootDir": "../../..",
     "verbatimModuleSyntax": false,
