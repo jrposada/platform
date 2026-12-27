@@ -282,6 +282,29 @@ describe('up', () => {
     expect(await statuses()).toEqual({ [A]: 'applied' });
   });
 
+  it('warns that the lock stays when the migration is still running', async () => {
+    const pending = Promise.withResolvers<void>();
+    const migration = schemaMigration(A, {
+      async up() {
+        await loseLock();
+        await pending.promise;
+      },
+    });
+    const run = createRunner({
+      client: database.client,
+      migrations: [migration],
+      log,
+      lockTimings: RENEWS_FAST,
+    }).up();
+
+    await expect(run).rejects.toThrow(/lost the lock/);
+
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/still pending/)
+    );
+    pending.resolve();
+  });
+
   it('never records a migration after losing the lock', async () => {
     await expect(
       runnerWith(schemaMigration(A, { up: loseLock })).up()

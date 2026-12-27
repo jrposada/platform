@@ -76,7 +76,7 @@ export function createRunner({
     } finally {
       // Not worth hiding the run's own error: the lock expires by itself.
       await lock.release().catch((error: Error) => {
-        log.warn(`Could not release the lock: ${error.message}`);
+        log.warn(`The lock was not released: ${error.message}`);
       });
     }
   }

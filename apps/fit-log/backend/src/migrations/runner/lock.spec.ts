@@ -29,6 +29,23 @@ function lockCollection() {
   return database.db.collection('_migrations_lock');
 }
 
+/**
+ * Fails the next renewal, and the driver's retry of it, while the server keeps
+ * the lock as it is. Resolves once `work` was given up because of that.
+ */
+async function loseConnectionDuring(work: Promise<unknown>) {
+  await database.client.db('admin').command({
+    configureFailPoint: 'failCommand',
+    mode: { times: 2 },
+    data: {
+      failCommands: ['update'],
+      closeConnection: true,
+      namespace: `${database.db.databaseName}._migrations_lock`,
+    },
+  });
+  await expect(work).rejects.toThrow(/connection .* closed/);
+}
+
 describe('acquireLock', () => {
   it('lets exactly one of 20 simultaneous callers in', async () => {
     const results = await Promise.allSettled(
@@ -91,6 +108,29 @@ describe('release', () => {
     await lost.release();
 
     await expect(acquire()).rejects.toThrow(/holds the lock/);
+  });
+
+  it('leaves the lock to expire while work is still pending', async () => {
+    const lock = await acquire(RENEWS_FAST);
+    const pending = Promise.withResolvers<void>();
+    await loseConnectionDuring(lock.keepAlive(() => pending.promise));
+
+    await expect(lock.release()).rejects.toThrow(/still pending/);
+    await expect(acquire()).rejects.toThrow(/holds the lock/);
+
+    pending.resolve();
+  });
+
+  it('releases the lock once the work has settled', async () => {
+    const lock = await acquire(RENEWS_FAST);
+    const pending = Promise.withResolvers<void>();
+    await loseConnectionDuring(lock.keepAlive(() => pending.promise));
+    pending.resolve();
+    await sleep(0);
+
+    await lock.release();
+
+    await expect(acquire()).resolves.toBeDefined();
   });
 });
 

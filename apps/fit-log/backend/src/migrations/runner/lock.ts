@@ -29,6 +29,10 @@ export type MigrationLock = {
    * fails, without waiting for `work`.
    */
   keepAlive<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * Rejects, leaving the lock to expire by itself, while work given up by
+   * `keepAlive` is still pending: another run must not start under it.
+   */
   release(): Promise<void>;
 };
 
@@ -80,6 +84,8 @@ export async function acquireLock({
     );
   }
 
+  let pendingWork = 0;
+
   async function renew(session?: mongo.ClientSession): Promise<void> {
     const { matchedCount } = await locks.updateOne(
       { _id: LOCK_ID, token },
@@ -116,8 +122,9 @@ export async function acquireLock({
     async keepAlive(work) {
       const done = new AbortController();
       const renewals = renewUntil(done.signal);
-      const working = work();
-      // It may still fail after a lost lock already ended this call.
+      pendingWork++;
+      const working = work().finally(() => pendingWork--);
+      // It may still fail after a failed renewal already ended this call.
       working.catch(() => {});
       try {
         // Renewals only settle first by failing.
@@ -132,6 +139,11 @@ export async function acquireLock({
     },
 
     async release() {
+      if (pendingWork > 0) {
+        throw new Error(
+          'work of this run is still pending, so the lock is left to expire.'
+        );
+      }
       await locks.deleteOne({ _id: LOCK_ID, token });
     },
   };
