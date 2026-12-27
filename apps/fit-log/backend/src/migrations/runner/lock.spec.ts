@@ -164,6 +164,18 @@ describe('transaction', () => {
 });
 
 describe('keepAlive', () => {
+  it('counts work that throws synchronously as settled', async () => {
+    const lock = await acquire();
+
+    await expect(
+      lock.keepAlive(() => {
+        throw new Error('boom');
+      })
+    ).rejects.toThrow('boom');
+
+    await expect(lock.release()).resolves.toBeUndefined();
+  });
+
   it('holds the lock past its ttl', async () => {
     const lock = await acquire(RENEWS_FAST);
 

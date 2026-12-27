@@ -123,7 +123,8 @@ export async function acquireLock({
       const done = new AbortController();
       const renewals = renewUntil(done.signal);
       pendingWork++;
-      const working = work().finally(() => pendingWork--);
+      // The async wrapper also turns a synchronous throw into a rejection.
+      const working = (async () => work())().finally(() => pendingWork--);
       // It may still fail after a failed renewal already ended this call.
       working.catch(() => {});
       try {
