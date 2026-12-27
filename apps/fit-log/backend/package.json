@@ -16,12 +16,13 @@
     "pnpm": "^10"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "rm -rf dist/migrations && tsc && node dist/migrations/runner/write-manifest.js src/migrations/files dist/migrations/files",
     "dev:db": "docker compose -f ../../../infra/docker-compose.dev.yml --env-file .env up -d database redis keycloak opensearch-local",
     "dev:server": "TSX_TSCONFIG_PATH=tsconfig.dev.json tsx watch src/index.ts",
     "dev": "pnpm dev:db && pnpm dev:server",
     "docker:dev": "docker compose -f ../../../infra/docker-compose.dev.yml --env-file .env up --build backend",
     "format": "prettier . --write",
+    "migrate": "TSX_TSCONFIG_PATH=tsconfig.dev.json tsx src/migrate.ts",
     "start": "node dist/index.js",
     "lint:eslint": "eslint .",
     "lint:format": "prettier . --check",
