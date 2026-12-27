@@ -9,7 +9,9 @@ import type {
   DataMigration,
   MigrationLog,
   MigrationType,
+  SchemaMigration,
 } from './migration.ts';
+import { RevertRefusedError } from './migration.ts';
 
 export type MigrationStatus = {
   id: string;
@@ -87,7 +89,23 @@ export function createRunner({
   /** Reads the changelog and checks it against the files. */
   async function readChangelog(): Promise<ChangelogEntry[]> {
     const applied = await entries.find().sort({ _id: 1 }).toArray();
-    const changed = applied.filter(isChanged).map(({ _id }) => _id);
+    const changed: string[] = [];
+    for (const entry of applied) {
+      const { _id: id, status } = entry;
+      const type = onDisk.get(id)?.migration.type;
+      if (status !== 'applied' && type === 'data') {
+        throw new Error(
+          `Migration ${id} is incomplete (${status}): it must stay a schema migration until it is finished or reverted.`
+        );
+      }
+      if (!isChanged(entry)) continue;
+      if (status === 'applied') {
+        changed.push(id);
+      } else {
+        // Allowed, or a failing migration could never be fixed.
+        log.warn(`${id} changed since it was left ${status}.`);
+      }
+    }
     if (changed.length > 0) {
       throw new Error(
         `Applied migrations must not change, but these did: ${changed.join(', ')}. Restore their files and write a new migration instead.`
@@ -121,6 +139,34 @@ export function createRunner({
     });
   }
 
+  async function applySchema(
+    lock: MigrationLock,
+    { id, checksum }: LoadedMigration,
+    migration: SchemaMigration,
+    batch: number
+  ): Promise<void> {
+    await lock.transaction((session) =>
+      entries.replaceOne(
+        { _id: id },
+        { type: 'schema', status: 'applying', checksum, batch },
+        { session, upsert: true }
+      )
+    );
+    const startedAt = Date.now();
+    const state = await lock.keepAlive(() =>
+      migration.up({ db, log: logFor(id) })
+    );
+    const applied = {
+      status: 'applied' as const,
+      appliedAt: new Date(),
+      durationMs: Date.now() - startedAt,
+      ...(state !== undefined && { state }),
+    };
+    await lock.transaction((session) =>
+      entries.updateOne({ _id: id }, { $set: applied }, { session })
+    );
+  }
+
   async function apply(
     lock: MigrationLock,
     loaded: LoadedMigration,
@@ -130,6 +176,8 @@ export function createRunner({
     try {
       if (loaded.migration.type === 'data') {
         await applyData(lock, loaded, loaded.migration, batch);
+      } else {
+        await applySchema(lock, loaded, loaded.migration, batch);
       }
     } catch (error) {
       throw new Error(
@@ -151,6 +199,31 @@ export function createRunner({
     });
   }
 
+  async function revertSchema(
+    lock: MigrationLock,
+    { _id: id, state, status: previousStatus }: ChangelogEntry,
+    migration: SchemaMigration
+  ): Promise<void> {
+    const setStatus = (status: ChangelogEntry['status']) =>
+      lock.transaction((session) =>
+        entries.updateOne({ _id: id }, { $set: { status } }, { session })
+      );
+
+    await setStatus('reverting');
+    try {
+      await lock.keepAlive(() =>
+        migration.down({ db, state, log: logFor(id) })
+      );
+    } catch (error) {
+      // It changed nothing, so it must not block later `up` runs.
+      if (error instanceof RevertRefusedError) await setStatus(previousStatus);
+      throw error;
+    }
+    await lock.transaction((session) =>
+      entries.deleteOne({ _id: id }, { session })
+    );
+  }
+
   async function revertOne(
     lock: MigrationLock,
     entry: ChangelogEntry,
@@ -160,6 +233,8 @@ export function createRunner({
     try {
       if (migration.type === 'data') {
         await revertData(lock, entry, migration);
+      } else {
+        await revertSchema(lock, entry, migration);
       }
     } catch (error) {
       throw new Error(
@@ -219,31 +294,42 @@ export function createRunner({
 
     up: () =>
       withLock(async (lock) => {
-        const applied = await readChangelog();
-        const appliedIds = new Set(applied.map(({ _id }) => _id));
+        const recorded = await readChangelog();
+        const reverting = recorded.find(({ status }) => status === 'reverting');
+        if (reverting) {
+          throw new Error(
+            `Migration ${reverting._id} is partly reverted: finish it with down or rollback first.`
+          );
+        }
 
-        for (const id of appliedIds) {
+        for (const { _id: id, status } of recorded) {
           if (!onDisk.has(id)) {
-            log.warn(`${id} is applied but not on disk: skipping it.`);
+            log.warn(`${id} is ${status} but not on disk: skipping it.`);
           }
         }
 
-        const pending = migrations.filter(({ id }) => !appliedIds.has(id));
-        pending.sort((a, b) => (a.id < b.id ? -1 : 1));
-        if (pending.length === 0) {
+        const statusOf = new Map(
+          recorded.map(({ _id, status }) => [_id, status])
+        );
+        const sorted = migrations.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+        const queue = [
+          ...sorted.filter(({ id }) => statusOf.get(id) === 'applying'),
+          ...sorted.filter(({ id }) => !statusOf.has(id)),
+        ];
+        if (queue.length === 0) {
           log.info('Nothing to migrate.');
           return [];
         }
 
-        const lastId = applied.at(-1)?._id ?? '';
-        const batch = Math.max(0, ...applied.map((entry) => entry.batch)) + 1;
-        for (const loaded of pending) {
-          if (loaded.id < lastId) {
+        const lastId = recorded.at(-1)?._id ?? '';
+        const batch = Math.max(0, ...recorded.map((entry) => entry.batch)) + 1;
+        for (const loaded of queue) {
+          if (!statusOf.has(loaded.id) && loaded.id < lastId) {
             log.warn(`${loaded.id} is older than ${lastId}, already applied.`);
           }
           await apply(lock, loaded, batch);
         }
-        return pending.map(({ id }) => id);
+        return queue.map(({ id }) => id);
       }),
 
     async status() {
