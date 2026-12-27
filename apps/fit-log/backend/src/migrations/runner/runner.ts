@@ -1,7 +1,7 @@
 import type { mongo } from 'mongoose';
 
 import type { ChangelogEntry } from './changelog.ts';
-import { changelog } from './changelog.ts';
+import { changelog, sortLastFirst } from './changelog.ts';
 import type { LoadedMigration } from './discovery.ts';
 import type { LockTimings, MigrationLock } from './lock.ts';
 import { acquireLock } from './lock.ts';
@@ -23,9 +23,20 @@ export type MigrationStatus = {
   unknown: boolean;
 };
 
+export type RevertResult = {
+  /** False when there is something to revert and `yes` wasn't given. */
+  confirmed: boolean;
+  /** Reverted or, when not confirmed, what would be. */
+  ids: string[];
+};
+
 export type Runner = {
   /** Applies all pending migrations as one batch. Returns their ids. */
   up(): Promise<string[]>;
+  /** Reverts the last applied migration. */
+  down(options: { yes: boolean }): Promise<RevertResult>;
+  /** Reverts the last batch, newest first. */
+  rollback(options: { yes: boolean }): Promise<RevertResult>;
   /** Every migration, on disk or in the changelog, sorted by id. */
   status(): Promise<MigrationStatus[]>;
 };
@@ -129,7 +140,83 @@ export function createRunner({
     log.info(`Applied ${loaded.id}`);
   }
 
+  async function revertData(
+    lock: MigrationLock,
+    { _id: id, state }: ChangelogEntry,
+    migration: DataMigration
+  ): Promise<void> {
+    await lock.transaction(async (session) => {
+      await migration.down({ db, session, state, log: logFor(id) });
+      await entries.deleteOne({ _id: id }, { session });
+    });
+  }
+
+  async function revertOne(
+    lock: MigrationLock,
+    entry: ChangelogEntry,
+    { id, migration }: LoadedMigration
+  ): Promise<void> {
+    log.info(`Reverting ${id} (${migration.type})`);
+    try {
+      if (migration.type === 'data') {
+        await revertData(lock, entry, migration);
+      }
+    } catch (error) {
+      throw new Error(
+        `Reverting migration ${id} failed: ${(error as Error).message}`,
+        { cause: error }
+      );
+    }
+    log.info(`Reverted ${id}`);
+  }
+
+  async function revert(
+    selectTargets: (lastFirst: ChangelogEntry[]) => ChangelogEntry[],
+    { yes }: { yes: boolean }
+  ): Promise<RevertResult> {
+    async function readTargets() {
+      const targets = selectTargets(sortLastFirst(await readChangelog()));
+      return targets.map((entry) => {
+        const loaded = onDisk.get(entry._id);
+        if (!loaded) {
+          throw new Error(
+            `Can't revert ${entry._id}: it is not on disk. Use the newer image that applied it.`
+          );
+        }
+        return { entry, loaded };
+      });
+    }
+
+    if (!yes) {
+      const ids = (await readTargets()).map(({ loaded }) => loaded.id);
+      if (ids.length === 0) {
+        log.info('Nothing to revert.');
+        return { confirmed: true, ids };
+      }
+      log.info(`Would revert: ${ids.join(', ')}. Run again with --yes.`);
+      return { confirmed: false, ids };
+    }
+
+    return withLock(async (lock) => {
+      const targets = await readTargets();
+      if (targets.length === 0) log.info('Nothing to revert.');
+      for (const { entry, loaded } of targets) {
+        await revertOne(lock, entry, loaded);
+      }
+      return { confirmed: true, ids: targets.map(({ loaded }) => loaded.id) };
+    });
+  }
+
   return {
+    down: (options) => revert((lastFirst) => lastFirst.slice(0, 1), options),
+
+    rollback: (options) =>
+      revert(
+        (lastFirst) =>
+          lastFirst.filter(({ batch }) => batch === lastFirst[0]?.batch),
+        options
+      ),
+
     up: () =>
       withLock(async (lock) => {
         const applied = await readChangelog();

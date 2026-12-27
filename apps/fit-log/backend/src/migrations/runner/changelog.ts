@@ -22,3 +22,18 @@ export type ChangelogEntry = {
 export function changelog(db: mongo.Db): mongo.Collection<ChangelogEntry> {
   return db.collection<ChangelogEntry>('_migrations');
 }
+
+/**
+ * Newest first, so the first one is the "last applied": incomplete ones, then
+ * the highest batch, then the highest id.
+ */
+export function sortLastFirst(entries: ChangelogEntry[]): ChangelogEntry[] {
+  const incomplete = (entry: ChangelogEntry) =>
+    Number(entry.status !== 'applied');
+  return entries.toSorted(
+    (a, b) =>
+      incomplete(b) - incomplete(a) ||
+      b.batch - a.batch ||
+      (a._id < b._id ? 1 : -1)
+  );
+}
