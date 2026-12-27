@@ -12,6 +12,8 @@ export type ChangelogEntry = {
   checksum: string;
   /** The `up` run that applied it. */
   batch: number;
+  /** Its place, from 1, in the order its batch was applied in. */
+  position: number;
   /** Absent until `up` finished, like `durationMs`. */
   appliedAt?: Date;
   durationMs?: number;
@@ -25,7 +27,7 @@ export function changelog(db: mongo.Db): mongo.Collection<ChangelogEntry> {
 
 /**
  * Newest first, so the first one is the "last applied": incomplete ones, then
- * the highest batch, then the highest id.
+ * the reverse of the order they were applied in.
  */
 export function sortLastFirst(entries: ChangelogEntry[]): ChangelogEntry[] {
   const incomplete = (entry: ChangelogEntry) =>
@@ -34,6 +36,6 @@ export function sortLastFirst(entries: ChangelogEntry[]): ChangelogEntry[] {
     (a, b) =>
       incomplete(b) - incomplete(a) ||
       b.batch - a.batch ||
-      (a._id < b._id ? 1 : -1)
+      b.position - a.position
   );
 }

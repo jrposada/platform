@@ -74,6 +74,7 @@ describe('up', () => {
         status: 'applied',
         checksum: 'abc',
         batch: 1,
+        position: 1,
         appliedAt: expect.any(Date),
         durationMs: expect.any(Number),
       },

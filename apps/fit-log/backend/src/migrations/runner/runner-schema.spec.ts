@@ -183,7 +183,13 @@ describe('up', () => {
     });
     await runnerWith(migration).up();
 
-    const recorded = { _id: A, type: 'schema', checksum: 'c1', batch: 1 };
+    const recorded = {
+      _id: A,
+      type: 'schema',
+      checksum: 'c1',
+      batch: 1,
+      position: 1,
+    };
     expect(during).toEqual({ ...recorded, status: 'applying' });
     expect(await entry(A)).toEqual({
       ...recorded,
@@ -449,6 +455,46 @@ describe.each(['applying', 'reverting'])(
     });
   }
 );
+
+describe('a batch that started with a retried migration', () => {
+  // C runs before the older B.
+  async function applyRetried() {
+    await failUp(C);
+    const runner = runnerWith(dataMigration(B), schemaMigration(C));
+    await expect(runner.up()).resolves.toEqual([C, B]);
+    return runner;
+  }
+
+  it('is rolled back in reverse order of application', async () => {
+    const runner = await applyRetried();
+
+    await expect(runner.rollback({ yes: true })).resolves.toHaveProperty(
+      'ids',
+      [B, C]
+    );
+  });
+
+  it('has the migration applied last reverted by down', async () => {
+    const runner = await applyRetried();
+
+    await expect(runner.down({ yes: true })).resolves.toHaveProperty('ids', [
+      B,
+    ]);
+  });
+
+  it('does not depend on the clock', async () => {
+    const runner = await applyRetried();
+    await changelog(database.db).updateMany(
+      {},
+      { $set: { appliedAt: new Date(0) } }
+    );
+
+    await expect(runner.rollback({ yes: false })).resolves.toHaveProperty(
+      'ids',
+      [B, C]
+    );
+  });
+});
 
 describe('refusing a revert', () => {
   it('keeps a non-empty collection and the entry as they were', async () => {

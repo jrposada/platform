@@ -51,6 +51,8 @@ export type RunnerLog = {
   warn(message: string): void;
 };
 
+type Placement = Pick<ChangelogEntry, 'batch' | 'position'>;
+
 export function createRunner({
   client,
   migrations,
@@ -121,7 +123,7 @@ export function createRunner({
     lock: MigrationLock,
     { id, checksum }: LoadedMigration,
     migration: DataMigration,
-    batch: number
+    placement: Placement
   ): Promise<void> {
     await lock.transaction(async (session) => {
       const startedAt = Date.now();
@@ -132,7 +134,7 @@ export function createRunner({
           type: 'data',
           status: 'applied',
           checksum,
-          batch,
+          ...placement,
           appliedAt: new Date(),
           durationMs: Date.now() - startedAt,
           ...(state !== undefined && { state }),
@@ -146,12 +148,12 @@ export function createRunner({
     lock: MigrationLock,
     { id, checksum }: LoadedMigration,
     migration: SchemaMigration,
-    batch: number
+    placement: Placement
   ): Promise<void> {
     await lock.transaction((session) =>
       entries.replaceOne(
         { _id: id },
-        { type: 'schema', status: 'applying', checksum, batch },
+        { type: 'schema', status: 'applying', checksum, ...placement },
         { session, upsert: true }
       )
     );
@@ -173,14 +175,14 @@ export function createRunner({
   async function apply(
     lock: MigrationLock,
     loaded: LoadedMigration,
-    batch: number
+    placement: Placement
   ): Promise<void> {
     log.info(`Applying ${loaded.id} (${loaded.migration.type})`);
     try {
       if (loaded.migration.type === 'data') {
-        await applyData(lock, loaded, loaded.migration, batch);
+        await applyData(lock, loaded, loaded.migration, placement);
       } else {
-        await applySchema(lock, loaded, loaded.migration, batch);
+        await applySchema(lock, loaded, loaded.migration, placement);
       }
     } catch (error) {
       throw new Error(
@@ -329,11 +331,11 @@ export function createRunner({
 
         const lastId = recorded.at(-1)?._id ?? '';
         const batch = Math.max(0, ...recorded.map((entry) => entry.batch)) + 1;
-        for (const loaded of queue) {
+        for (const [index, loaded] of queue.entries()) {
           if (!statusOf.has(loaded.id) && loaded.id < lastId) {
             log.warn(`${loaded.id} is older than ${lastId}, already applied.`);
           }
-          await apply(lock, loaded, batch);
+          await apply(lock, loaded, { batch, position: index + 1 });
         }
         return queue.map(({ id }) => id);
       }),
