@@ -1,0 +1,40 @@
+name: Backend tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The mongod that mongodb-memory-server downloads. The version is set in
+      # apps/fit-log/backend/src/test-utils/mongo-global-setup.ts.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongod-${{ runner.os }}-9.0.4
+
+      # The backend and every workspace package it depends on. The migrate
+      # command's tests also build the backend and run its dist/.
+      - run: pnpm --filter "@jrposada/fit-log-backend..." run build
+
+      - run: pnpm --filter "@jrposada/fit-log-backend..." --no-bail --if-present run test
