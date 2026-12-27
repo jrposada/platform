@@ -55,15 +55,22 @@ export default [
     files: ['src/migrations/files/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: {
-      'no-restricted-imports': [
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': [
         'error',
         {
           patterns: [
             {
               regex:
-                '^(?!\\.\\./\\.\\./runner/migration\\.ts$)(?!\\./(?!.*\\.\\.)).*',
+                '^(?!mongoose$)(?!\\.\\./\\.\\./runner/migration\\.ts$)(?!\\./(?!.*\\.\\.)).*',
               message:
-                'A migration imports only runner/migration.ts and its own folder: anything else can change after it was applied.',
+                "A migration imports only runner/migration.ts, the driver's types and its own folder: anything else can change after it was applied.",
+            },
+            {
+              regex: '^mongoose$',
+              allowTypeImports: true,
+              message:
+                "A migration imports only the driver's types from mongoose: models change after it was applied.",
             },
           ],
         },

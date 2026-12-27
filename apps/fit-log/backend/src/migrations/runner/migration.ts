@@ -1,6 +1,7 @@
 /**
- * The only module a migration file may import, apart from its own folder: an
- * applied migration must keep working when the rest of the app changes.
+ * The only module a migration file may import, apart from its own folder and
+ * the driver's types (`import type { mongo } from 'mongoose'`): an applied
+ * migration must keep working when the rest of the app changes.
  */
 import type { mongo } from 'mongoose';
 import mongoose from 'mongoose';
