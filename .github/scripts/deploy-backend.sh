@@ -3,6 +3,8 @@
 #
 #   ssh vps "bash -s -- <version>" < .github/scripts/deploy-backend.sh
 #
+# Dumps Mongo and applies pending migrations before it replaces the backend.
+#
 # Expects the deploy files already copied into <dir>, next to a hand-made
 # .env.prod. Usage: deploy-backend.sh <version> [dir]
 set -euo pipefail
@@ -22,17 +24,43 @@ if [[ ! -f .env.prod ]]; then
   exit 1
 fi
 
-printf 'BACKEND_TAG=%s\n' "$version" > release.env
+compose_with() {
+  docker compose -f docker-compose.prod.yml --env-file .env.prod --env-file "$1" "${@:2}"
+}
 
-compose=(docker compose -f docker-compose.prod.yml --env-file .env.prod --env-file release.env)
-"${compose[@]}" pull
-"${compose[@]}" up -d --remove-orphans
+# release.env keeps naming the running version until the new one is ready to
+# start: a failure before that leaves the old backend as it was.
+next=release.env.next
+dumps=mongo-dumps
+trap 'rm -f "$next" "$dumps"/*.partial' EXIT
+printf 'BACKEND_TAG=%s\n' "$version" > "$next"
+
+compose_with "$next" pull
+
+# --no-recreate: a release that also changes Mongo must be dumped before the
+# new Mongo opens the data.
+compose_with "$next" up -d --wait --wait-timeout 120 --no-recreate database
+
+# exec and run read </dev/null throughout: this script itself arrives on stdin,
+# and they would swallow the rest of it.
+install -d -m 700 "$dumps"
+rm -f "$dumps"/*.partial
+dump="$dumps/$(date -u +%Y%m%dT%H%M%SZ)-before-$version.archive.gz"
+compose_with "$next" exec -T database mongodump --oplog --archive --gzip </dev/null > "$dump.partial"
+mv "$dump.partial" "$dump"
+# Keep the newest 5: the names start with the date.
+find "$dumps" -name '*.archive.gz' | sort -r | tail -n +6 | xargs -r rm -f -- ||
+  echo "Could not remove old dumps." >&2
+
+compose_with "$next" run --rm --no-deps -T fit-log-backend node dist/migrate.js up </dev/null
+
+mv "$next" release.env
+compose_with release.env up -d --remove-orphans
 
 # The Caddyfile is a single-file bind mount: the copy step replaces the file,
-# so a running container can still see the old one. </dev/null because this
-# script itself arrives on stdin, and exec would swallow the rest of it.
-if ! "${compose[@]}" exec -T caddy cat /etc/caddy/Caddyfile </dev/null | cmp -s - caddy/Caddyfile; then
-  "${compose[@]}" up -d --force-recreate --no-deps caddy
+# so a running container can still see the old one.
+if ! compose_with release.env exec -T caddy cat /etc/caddy/Caddyfile </dev/null | cmp -s - caddy/Caddyfile; then
+  compose_with release.env up -d --force-recreate --no-deps caddy
 fi
 
 # Keep the deployed version and the 2 newest others. By creation date, not
