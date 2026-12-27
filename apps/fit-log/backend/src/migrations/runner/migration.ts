@@ -34,7 +34,12 @@ export type DataMigration<S = unknown> = {
  */
 export type SchemaMigration<S = unknown> = {
   type: 'schema';
-  /** May return a small serializable state, stored and given to `down`. */
+  /**
+   * May return a small serializable state, stored and given to `down`. Only the
+   * attempt that finished stores it, so it must not depend on what that attempt
+   * found or changed, such as "I created the collection": an earlier attempt
+   * that failed may have done it.
+   */
   up(context: BaseContext): Promise<S>;
   /** `state` is undefined when `up` never finished. */
   down(context: BaseContext & { state: S | undefined }): Promise<void>;
