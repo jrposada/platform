@@ -10,8 +10,8 @@
 # Docker-in-Docker container, because the deploy removes and prunes images.
 #
 # $ in single quotes expands inside the container; check and trap call functions
-# by name.
-# shellcheck disable=SC2016,SC2329
+# by name (SC2317 in shellcheck 0.9, which CI has; SC2329 in newer versions).
+# shellcheck disable=SC2016,SC2317,SC2329
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
