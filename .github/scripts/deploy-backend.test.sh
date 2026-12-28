@@ -341,9 +341,35 @@ on_server 'export BACKEND_TAG=1.2.0
   compose up -d --no-deps fit-log-backend' 2>/dev/null
 check 'another version can be started by hand' equals "$(backend_version)" 1.2.0
 
+# As when the runner loses its connection: the first script lives on, and
+# someone starts another deploy.
+scenario='overlap'
+on_server 'compose exec -T database sh -c "
+  printf \"#!/bin/sh\nsleep 15\nexec /usr/bin/mongodump --oplog --archive --gzip\n\" > /usr/local/bin/mongodump
+  chmod +x /usr/local/bin/mongodump"'
+(
+  deploy 1.0.0
+  exit "$code"
+) > "$tmp/first.log" &
+first=$!
+on_server 'for _ in $(seq 60); do ls mongo-dumps/*.partial >/dev/null 2>&1 && exit; sleep 0.5; done; exit 1'
+check 'the first deploy is taking its dump' equals "$?" 0
+deploy 1.2.0
+check 'the second deploy is refused' test "$code" -ne 0
+check 'says why' contains "$output" 'Another deploy is still running'
+check 'leaves the files of the first alone' equals \
+  "$(on_server 'cat release.env.next; ls mongo-dumps/*.partial | wc -l' 2>&1 | tr -d ' ')" $'BACKEND_TAG=1.0.0\n1'
+wait "$first"
+check 'the first deploy succeeds' equals "$?" 0
+cat "$tmp/first.log"
+check 'serves the version of the first' equals "$(backend_version)" 1.0.0
+check 'release.env names it' equals "$(release_env)" BACKEND_TAG=1.0.0
+on_server 'compose exec -T database rm -f /usr/local/bin/mongodump'
+
 # An image that starts but reports another version. Tagged only now: with a
 # fourth version, the image cleanup would have removed one of the others.
 scenario='unhealthy'
+add_old_dumps 3
 docker exec "$name" docker tag "$name:1.0.0" ghcr.io/jrposada/fit-log-backend:1.3.0
 deploy 1.3.0 -e HEALTH_TIMEOUT=10
 check 'the script leaves the verdict to the workflow' equals "$code" 0

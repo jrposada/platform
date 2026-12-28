@@ -19,6 +19,15 @@ fi
 
 cd "$dir"
 
+# One deploy at a time. release.yml queues its jobs, but a script whose runner
+# lost the connection lives on. The lock ends with the script and the commands
+# it started.
+exec 9> .deploy.lock
+if ! flock -n 9; then
+  echo "Another deploy is still running in $dir: wait for it to end, then try again." >&2
+  exit 1
+fi
+
 if [[ ! -f .env.prod ]]; then
   echo ".env.prod is missing in $dir: create it as in docs/server-setup.md step 4." >&2
   exit 1
