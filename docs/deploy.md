@@ -145,7 +145,15 @@ migrate() { compose run --rm --no-deps fit-log-backend node dist/migrate.js "$@"
 
 The last resort: it loses everything written since the dump, by every user. A dump holds all of Mongo's databases, and restoring replaces them all.
 
-1. Pick the dump and stop the backend. To go back to a release, take the dump of the **first attempt to deploy anything newer than it**, whether that attempt failed or not. Any later dump may already contain some of the newer migrations, also when its name has another version: if `1.0.0` was running, `1.1.0` failed and its fix `1.1.1` was deployed, the dump to restore is `before-1.1.0`, not `before-1.1.1`. `gh run list --workflow release.yml` shows when each deploy ran.
+1. Pick the dump and stop the backend. To go back to a release, take the **last dump from when the database had none of the newer migrations**, not even a half-finished one. Go by what happened, not by the version in the name. For example, to go back to `1.0.0`:
+
+   | What happened after `1.0.0` | Restore |
+   | --- | --- |
+   | `1.1.0` applied a migration and failed, then its fix `1.1.1` was deployed | `before-1.1.0`: the `1.1.1` dump already has that migration |
+   | The same, but `1.0.0` was redeployed in between without reverting | `before-1.1.0`: redeploying leaves the migration in the database |
+   | `1.1.0` was deployed, all its migrations were reverted, `1.0.0` was redeployed, and later `1.2.0` was deployed | `before-1.2.0`: an older dump would lose what users wrote in between |
+
+   Each deploy takes its dump just before it migrates, and its log (`gh run list --workflow release.yml`, then `gh run view <id> --log`) has an `Applying <migration>` line for every migration it started.
 
    ```bash
    ls -l mongo-dumps                # <UTC date>-before-<version>.archive.gz
