@@ -54,8 +54,9 @@ To check login and the API too, see [detailed checks](infrastructure.md#detailed
 - **The `deploy` job failed:** the release and its image exist. Fix forward with a new `fix`, or roll back. If the pull, the dump or a migration failed, the old version is still running and `release.env` still names it:
   - A failed `data` migration changed nothing. Migrations that the same deploy applied before it stay applied.
   - A failed `schema` migration may be half done. Deploy a fix, which runs it again, or [revert it](#revert-migrations).
+  - If another deploy is still running on the server, for example because its job lost the connection, wait for it to end and re-run the job.
   - If another runner holds the migration lock, for example after a crash, wait until the expiry in the error (at most 5 minutes) and re-run the job.
-- **The dump failed:** every deploy needs one, a rollback included (only versions from before the dumps existed deploy without). If the disk is full, check it on the server with `df -h /` and `docker system df`. Free space with `docker image prune -a`, which removes images no container uses (a deploy pulls what it needs again), or by deleting old dumps by hand. Keep the oldest `before-<version>` dump of a release that isn't deployed yet: it is the one from before its migrations. Then re-run the job.
+- **The dump failed:** every deploy needs one, a rollback included (only versions from before the dumps existed deploy without). If the disk is full, check it on the server with `df -h /` and `docker system df`. Free space with `docker image prune -a`, which removes images no container uses (a deploy pulls what it needs again), or by deleting old dumps by hand. Keep the dump you would [restore](#restore-a-dump) to go back to the last release that worked. Then re-run the job.
 
   If the running version is broken and can't wait for that, start an older one by hand, with the functions from [Migrations](#migrations):
 
@@ -144,7 +145,7 @@ migrate() { compose run --rm --no-deps fit-log-backend node dist/migrate.js "$@"
 
 The last resort: it loses everything written since the dump, by every user. A dump holds all of Mongo's databases, and restoring replaces them all.
 
-1. Pick the dump and stop the backend. After several attempts at a release, the dump from before it is the **oldest** `before-<version>` one: the later ones may already contain some of its migrations.
+1. Pick the dump and stop the backend. To go back to a release, take the dump of the **first attempt to deploy anything newer than it**, whether that attempt failed or not. Any later dump may already contain some of the newer migrations, also when its name has another version: if `1.0.0` was running, `1.1.0` failed and its fix `1.1.1` was deployed, the dump to restore is `before-1.1.0`, not `before-1.1.1`. `gh run list --workflow release.yml` shows when each deploy ran.
 
    ```bash
    ls -l mongo-dumps                # <UTC date>-before-<version>.archive.gz
