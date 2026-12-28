@@ -50,7 +50,7 @@ The deploy job reads the four VPS secrets (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
 
 Weekly Hostinger backups are on and cover the whole server. Nothing else backs up Keycloak users or uploads.
 
-Every deploy also dumps all of Mongo before it migrates, to `/opt/fit-log/backend/mongo-dumps/<UTC date>-before-<version>.archive.gz`, and keeps the newest 5. Only the `deploy` user (and root) can open the folder. The dumps sit on the same disk as the database: they can undo a bad migration, not a lost server. See [restore a dump](deploy.md#restore-a-dump).
+Every deploy also dumps all of Mongo before it migrates, to `/opt/fit-log/backend/mongo-dumps/<UTC date>-before-<version>.archive.gz`. A successful deploy, one whose backend reports the new version on `/health` within 2 minutes, then deletes all but the newest 5. A failed one deletes none, so its dumps use disk until the next successful deploy. Only the `deploy` user (and root) can open the folder. The dumps sit on the same disk as the database: they can undo a bad migration, not a lost server. See [restore a dump](deploy.md#restore-a-dump).
 
 ## Detailed checks
 

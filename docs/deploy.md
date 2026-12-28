@@ -55,6 +55,17 @@ To check login and the API too, see [detailed checks](infrastructure.md#detailed
   - A failed `data` migration changed nothing. Migrations that the same deploy applied before it stay applied.
   - A failed `schema` migration may be half done. Deploy a fix, which runs it again, or [revert it](#revert-migrations).
   - If another runner holds the migration lock, for example after a crash, wait until the expiry in the error (at most 5 minutes) and re-run the job.
+- **The dump failed:** every deploy needs one, a rollback included (only versions from before the dumps existed deploy without). If the disk is full, check it on the server with `df -h /` and `docker system df`. Free space with `docker image prune -a`, which removes images no container uses (a deploy pulls what it needs again), or by deleting old dumps by hand. Keep the oldest `before-<version>` dump of a release that isn't deployed yet: it is the one from before its migrations. Then re-run the job.
+
+  If the running version is broken and can't wait for that, start an older one by hand, with the functions from [Migrations](#migrations):
+
+  ```bash
+  export BACKEND_TAG=<older version>
+  compose up -d --no-deps fit-log-backend
+  unset BACKEND_TAG
+  ```
+
+  This takes no dump and touches no migration. `release.env` still names the other version, and any later `compose up` brings it back, so deploy the older version properly once dumps work.
 - **The `image` job failed:** there is no image to deploy yet. Use **Re-run failed jobs** on that run.
 - **Roll back, redeploy, or deploy a prerelease:** run **Release** by hand with an existing version, without the `fit-log-backend@` prefix (e.g. `1.2.0` or `1.3.0-beta.1`). It checks out tag `fit-log-backend@<version>`, so only those tags can be deployed: the two continuity tags from the [switch to per-app tags](infrastructure.md#switch-to-per-app-release-tags-one-time) (`0.1.0`, `0.1.1-beta.1`) and every later release. Older `vX.Y.Z` releases can't.
 
@@ -113,7 +124,12 @@ migrate() { compose run --rm --no-deps fit-log-backend node dist/migrate.js "$@"
 
    ```bash
    migrate rollback         # prints what it would revert: the last batch, normally the last deploy
-   migrate rollback --yes   # reverts it
+   ```
+
+   Check that the migrations it lists belong to the release you are undoing. If that release applied none, for example because its first migration failed, the last batch is an earlier release's, which the running version may need: there is nothing to revert, so stop here. `migrate status` shows each migration's batch and date.
+
+   ```bash
+   migrate rollback --yes   # reverts them
    ```
 
    `migrate down --yes` reverts only the last applied migration.
@@ -128,7 +144,7 @@ migrate() { compose run --rm --no-deps fit-log-backend node dist/migrate.js "$@"
 
 The last resort: it loses everything written since the dump, by every user. A dump holds all of Mongo's databases, and restoring replaces them all.
 
-1. Pick the dump and stop the backend.
+1. Pick the dump and stop the backend. After several attempts at a release, the dump from before it is the **oldest** `before-<version>` one: the later ones may already contain some of its migrations.
 
    ```bash
    ls -l mongo-dumps                # <UTC date>-before-<version>.archive.gz
