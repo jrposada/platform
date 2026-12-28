@@ -48,9 +48,6 @@ rm -f "$dumps"/*.partial
 dump="$dumps/$(date -u +%Y%m%dT%H%M%SZ)-before-$version.archive.gz"
 compose_with "$next" exec -T database mongodump --oplog --archive --gzip </dev/null > "$dump.partial"
 mv "$dump.partial" "$dump"
-# Keep the newest 5: the names start with the date.
-find "$dumps" -name '*.archive.gz' | sort -r | tail -n +6 | xargs -r rm -f -- ||
-  echo "Could not remove old dumps." >&2
 
 compose_with "$next" run --rm --no-deps -T fit-log-backend node dist/migrate.js up </dev/null
 
@@ -75,3 +72,29 @@ for tag in "${old[@]}"; do
   docker rmi "$image:$tag" || echo "Could not remove $image:$tag." >&2
 done
 docker image prune -f || echo "Could not prune dangling images." >&2
+
+is_healthy() {
+  compose_with release.env exec -T fit-log-backend node -e '
+    fetch("http://localhost:3100/health", { signal: AbortSignal.timeout(5000) })
+      .then((response) => response.json())
+      .then(({ version }) => process.exit(version === process.argv[1] ? 0 : 1))
+      .catch(() => process.exit(1));
+  ' "$version" </dev/null >/dev/null 2>&1
+}
+
+# Dumps are deleted last, and only once the new version is healthy: a failed
+# deploy must not delete the dump taken before its first attempt. An unhealthy
+# one doesn't fail here: release.yml's health check decides that.
+timeout=${HEALTH_TIMEOUT:-120}
+deadline=$((SECONDS + timeout))
+until is_healthy; do
+  if ((SECONDS >= deadline)); then
+    echo "The backend did not report version $version within $timeout seconds: keeping every dump." >&2
+    exit 0
+  fi
+  sleep 2
+done
+
+# Keep the newest 5: the names start with the date.
+find "$dumps" -name '*.archive.gz' | sort -r | tail -n +6 | xargs -r rm -f -- ||
+  echo "Could not remove old dumps." >&2

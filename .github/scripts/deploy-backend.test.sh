@@ -142,6 +142,7 @@ docker exec -w /stack "$name" sh -c '
 
 scenario=''
 failed=0
+dumps_before=''
 output=''
 code=0
 
@@ -172,6 +173,7 @@ on_server() {
 # deploy <version> [docker exec options...]: sets $output and $code. The script
 # arrives on stdin, as in release.yml.
 deploy() {
+  dumps_before=$(dump_names)
   echo "# deploy $1"
   code=0
   output=$(docker exec -i "${@:2}" "$name" bash -s -- "$1" /stack \
@@ -203,6 +205,17 @@ backend_version() {
 check_no_leftovers() {
   check 'no temporary files left' \
     equals "$(on_server 'ls -d release.env.next mongo-dumps/*.partial 2>/dev/null')" ''
+}
+
+check_deletes_no_dump() {
+  check 'deletes no dump' equals \
+    "$(printf '%s\n' "$dumps_before" | grep -vxF -f <(dump_names))" ''
+}
+
+# add_old_dumps <count>: dumps of early 2020, older than any real one.
+add_old_dumps() {
+  on_server "mkdir -p mongo-dumps
+    for day in \$(seq $1); do touch mongo-dumps/2020010\${day}T000000Z-before-0.9.0.archive.gz; done"
 }
 
 # The failed deploy left version 1.0.0 as it was: container $1, still serving.
@@ -238,6 +251,9 @@ check_no_leftovers
 backend=$(container_id fit-log-backend)
 database=$(container_id database)
 
+# With these there are more than 5 dumps: only a deploy that succeeds trims them.
+add_old_dumps 6
+
 # The release also changes Mongo, which must wait until the dump is taken.
 scenario='failing migration'
 on_server "sed -i 's/--bind_ip_all/--bind_ip_all --quiet/' docker-compose.prod.yml"
@@ -245,7 +261,8 @@ deploy 1.1.0
 check_untouched "$backend"
 check 'names the migration' contains "$output" 'Migration 29990101000000-always-fails failed'
 check 'still one migration recorded' equals "$(query "$migration_count")" 1
-check 'a second dump' equals "$(dump_count)" 2
+check 'a new dump' equals "$(dump_count)" 8
+check_deletes_no_dump
 check 'Mongo is not recreated' equals "$(container_id database)" "$database"
 check 'BACKEND_TAG selects the failed version' contains \
   "$(on_server 'export BACKEND_TAG=1.1.0; migrate status 2>&1 | grep always-fails')" pending
@@ -253,7 +270,8 @@ check 'BACKEND_TAG selects the failed version' contains \
 scenario='missing image'
 deploy 0.0.0-missing -e BACKEND_PULL_POLICY=always
 check_untouched "$backend"
-check 'no new dump' equals "$(dump_count)" 2
+check 'no new dump' equals "$(dump_count)" 8
+check_deletes_no_dump
 
 scenario='failing dump'
 on_server 'compose exec -T database sh -c "
@@ -261,14 +279,14 @@ on_server 'compose exec -T database sh -c "
   chmod +x /usr/local/bin/mongodump"'
 deploy 1.2.0
 check_untouched "$backend"
-check 'no new dump' equals "$(dump_count)" 2
+check 'no new dump' equals "$(dump_count)" 8
+check_deletes_no_dump
 check 'nothing is migrated' equals "$(query "$marker_count")" 0
 on_server 'compose exec -T database rm -f /usr/local/bin/mongodump'
 
 scenario='upgrade'
 on_server 'compose stop database 2>/dev/null
   mkdir -p mongo-dumps
-  for day in 1 2 3 4 5 6; do touch "mongo-dumps/2020010${day}T000000Z-before-0.9.0.archive.gz"; done
   touch release.env.next mongo-dumps/stale.partial'
 deploy 1.2.0
 check 'the deploy succeeds' equals "$code" 0
@@ -301,8 +319,35 @@ check 'mongorestore succeeds' contains "$restored" 'mongorestore exit 0'
 check 'the later migration is undone' equals "$(query "$marker_count")" 0
 check 'the plan is still there' equals "$(query "$plan_count")" 1
 check 'one migration is recorded' equals "$(query "$migration_count")" 1
+# A folder, which the cleanup can't remove.
+undeletable=mongo-dumps/20190101T000000Z-before-0.8.0.archive.gz
+on_server "mkdir $undeletable"
 deploy 1.0.0
 check 'the older version deploys' equals "$code" 0
 check 'serves 1.0.0' equals "$(backend_version)" 1.0.0
+check 'a dump that cannot be deleted is a warning' contains "$output" 'Could not remove old dumps.'
+on_server "rmdir $undeletable"
+
+# Fails at the very end, after the dump and the migrations.
+scenario='failing start'
+add_old_dumps 3
+on_server "sed -i 's/image: redis:8/image: redis:missing/' docker-compose.prod.yml"
+deploy 1.0.0
+check 'the deploy fails' test "$code" -ne 0
+check_deletes_no_dump
+on_server "sed -i 's/image: redis:missing/image: redis:8/' docker-compose.prod.yml"
+# The commands of "The dump failed" in docs/deploy.md: keep them the same.
+on_server 'export BACKEND_TAG=1.2.0
+  compose up -d --no-deps fit-log-backend' 2>/dev/null
+check 'another version can be started by hand' equals "$(backend_version)" 1.2.0
+
+# An image that starts but reports another version. Tagged only now: with a
+# fourth version, the image cleanup would have removed one of the others.
+scenario='unhealthy'
+docker exec "$name" docker tag "$name:1.0.0" ghcr.io/jrposada/fit-log-backend:1.3.0
+deploy 1.3.0 -e HEALTH_TIMEOUT=10
+check 'the script leaves the verdict to the workflow' equals "$code" 0
+check 'warns' contains "$output" 'did not report version 1.3.0'
+check_deletes_no_dump
 
 exit "$failed"
