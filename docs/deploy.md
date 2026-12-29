@@ -114,7 +114,7 @@ Every deploy applies the pending migrations as one batch. Reverting is always ma
 ```bash
 cd /opt/fit-log/backend
 compose() { docker compose -f docker-compose.prod.yml --env-file .env.prod --env-file release.env "$@"; }
-migrate() { compose run --rm --no-deps fit-log-backend node dist/migrate.js "$@"; }
+migrate() { compose run --rm --no-deps fit-log-backend node_modules/.bin/migrate --dir dist/migrations/files "$@"; }
 ```
 
 `migrate status` changes nothing and lists every migration as `applied`, `pending`, `applying` (a `schema` migration that didn't finish) or `reverting` (a revert that didn't finish). It also marks the ones whose files `changed` since, and the ones `not on disk` in this version.
@@ -185,7 +185,7 @@ The last resort: it loses everything written since the dump, by every user. A du
 
 ### Write a migration
 
-Add a folder `apps/fit-log/backend/src/migrations/files/<YYYYMMDDHHmmss>-<kebab-name>/`, whose `index.ts` default-exports `defineMigration({ type, up, down })`. `20261227120000-add-boulder-v6-v7-plan` is an example. It may import only the runner's `migration.ts`, the driver's types and its own folder.
+Add a folder `apps/fit-log/backend/src/migrations/files/<YYYYMMDDHHmmss>-<kebab-name>/`, whose `index.ts` default-exports `defineMigration({ type, up, down })`. `20261227120000-add-boulder-v6-v7-plan` is an example. It may import only `@jrposada/server-migrations/migration`, the driver's types and its own folder.
 
 | | `data` | `schema` |
 | --- | --- | --- |
