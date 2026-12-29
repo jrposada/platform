@@ -3,8 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { TestDatabase } from '../../test-utils/test-database.ts';
-import { createTestDatabase } from '../../test-utils/test-database.ts';
+import type { TestDatabase } from '../testing/test-database.ts';
+import { createTestDatabase } from '../testing/test-database.ts';
 import type { LockTimings } from './lock.ts';
 import { acquireLock } from './lock.ts';
 

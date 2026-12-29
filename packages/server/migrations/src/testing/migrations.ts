@@ -1,8 +1,5 @@
-import type { LoadedMigration } from '../migrations/runner/discovery.ts';
-import type {
-  DataMigration,
-  SchemaMigration,
-} from '../migrations/runner/migration.ts';
+import type { DataMigration, SchemaMigration } from '../migration.ts';
+import type { LoadedMigration } from '../runner/discovery.ts';
 
 type ThingDocument = { _id: string };
 

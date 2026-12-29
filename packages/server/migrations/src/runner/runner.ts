@@ -1,17 +1,17 @@
 import type { mongo } from 'mongoose';
 
-import type { ChangelogEntry } from './changelog.ts';
-import { changelog, sortLastFirst } from './changelog.ts';
-import type { LoadedMigration } from './discovery.ts';
-import type { LockTimings, MigrationLock } from './lock.ts';
-import { acquireLock } from './lock.ts';
 import type {
   DataMigration,
   MigrationLog,
   MigrationType,
   SchemaMigration,
-} from './migration.ts';
-import { RevertRefusedError } from './migration.ts';
+} from '../migration.ts';
+import type { ChangelogEntry } from './changelog.ts';
+import { changelog, sortLastFirst } from './changelog.ts';
+import type { LoadedMigration } from './discovery.ts';
+import type { LockTimings, MigrationLock } from './lock.ts';
+import { acquireLock } from './lock.ts';
+import { isRevertRefusedError } from './revert-refused.ts';
 
 export type MigrationStatus = {
   id: string;
@@ -221,7 +221,7 @@ export function createRunner({
       );
     } catch (error) {
       // It changed nothing, so it must not block later `up` runs.
-      if (error instanceof RevertRefusedError) await setStatus(previousStatus);
+      if (isRevertRefusedError(error)) await setStatus(previousStatus);
       throw error;
     }
     await lock.transaction((session) =>

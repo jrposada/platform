@@ -1,12 +1,6 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import type { TestProject } from 'vitest/node';
 
-declare module 'vitest' {
-  export interface ProvidedContext {
-    mongoUri: string;
-  }
-}
-
 /** One replica set for the whole run: transactions need one. */
 export default async function setup(project: TestProject) {
   const replicaSet = await MongoMemoryReplSet.create({

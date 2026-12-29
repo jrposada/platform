@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import type { Migration } from '../migration.ts';
 import { checksumFolder } from './checksum.ts';
-import type { Migration } from './migration.ts';
 
 export type LoadedMigration = {
   id: string;

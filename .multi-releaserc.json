@@ -18,6 +18,7 @@
       "packages/server/database",
       "packages/server/jobs",
       "packages/server/logger",
+      "packages/server/migrations",
       ".github/scripts/deploy-backend.sh",
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml"

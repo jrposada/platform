@@ -16,6 +16,9 @@
       "@jrposada/server-database/*": [
         "../../../packages/server/database/src/*"
       ],
+      "@jrposada/server-migrations/*": [
+        "../../../packages/server/migrations/src/*"
+      ],
       "@jrposada/fit-log-shared/*": ["../shared/src/*"]
     }
   }

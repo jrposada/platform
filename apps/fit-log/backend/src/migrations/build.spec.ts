@@ -4,13 +4,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
+import { loadMigrations } from '@jrposada/server-migrations/runner/discovery';
+import type { TestDatabase } from '@jrposada/server-migrations/testing/test-database';
+import { createTestDatabase } from '@jrposada/server-migrations/testing/test-database';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { loadMigrations } from './migrations/runner/discovery.ts';
-import type { TestDatabase } from './test-utils/test-database.ts';
-import { createTestDatabase } from './test-utils/test-database.ts';
-
-const PACKAGE_DIR = path.dirname(import.meta.dirname);
+const PACKAGE_DIR = path.resolve(import.meta.dirname, '../..');
 const DIST_MIGRATIONS = path.join(PACKAGE_DIR, 'dist/migrations');
 const PLAN_MIGRATION = '20261227120000-add-boulder-v6-v7-plan';
 const BUILD_TIMEOUT_MS = 120_000;
@@ -22,7 +21,7 @@ function build() {
   return exec('pnpm', ['run', 'build'], { cwd: PACKAGE_DIR });
 }
 
-/** Always with an explicit endpoint: the command also reads a dotenv file. */
+/** Always with an explicit endpoint: the dev command also reads a dotenv file. */
 async function run(
   command: string,
   args: string[],
@@ -47,16 +46,17 @@ async function run(
 
 let database: TestDatabase;
 
+/** The command a deploy runs, from the image's working directory. */
 function migrate(...args: string[]) {
-  return run('node', ['dist/migrate.js', ...args], database.uri);
+  return run(
+    'node_modules/.bin/migrate',
+    ['--dir', 'dist/migrations/files', ...args],
+    database.uri
+  );
 }
 
 function countPlans() {
   return database.db.collection('trainingplans').countDocuments();
-}
-
-function countEntries() {
-  return database.db.collection('_migrations').countDocuments();
 }
 
 beforeAll(async () => {
@@ -71,8 +71,8 @@ afterEach(async () => {
   await database.close();
 });
 
-describe('the built command', { timeout: RUN_TIMEOUT_MS }, () => {
-  it('applies, lists and rolls back', async () => {
+describe('the built migrations', { timeout: RUN_TIMEOUT_MS }, () => {
+  it('apply, list and roll back', async () => {
     await expect(migrate('up')).resolves.toHaveProperty('code', 0);
     expect(await countPlans()).toBe(1);
 
@@ -87,91 +87,9 @@ describe('the built command', { timeout: RUN_TIMEOUT_MS }, () => {
       0
     );
     expect(await countPlans()).toBe(0);
-    expect(await countEntries()).toBe(0);
-  });
-
-  it('exits 0 when there is nothing to migrate', async () => {
-    await migrate('up');
-
-    await expect(migrate('up')).resolves.toEqual({
-      code: 0,
-      output: expect.stringContaining('Nothing to migrate'),
-    });
-  });
-
-  it.each(['down', 'rollback'])(
-    '%s without --yes exits 1 and names what it would revert',
-    async (command) => {
-      await migrate('up');
-
-      await expect(migrate(command)).resolves.toEqual({
-        code: 1,
-        output: expect.stringContaining(PLAN_MIGRATION),
-      });
-
-      expect(await countPlans()).toBe(1);
-      expect(await countEntries()).toBe(1);
-    }
-  );
-
-  it('down --yes reverts', async () => {
-    await migrate('up');
-
-    await expect(migrate('down', '--yes')).resolves.toHaveProperty('code', 0);
-
-    expect(await countPlans()).toBe(0);
-  });
-
-  it('down exits 0 when nothing is applied', async () => {
-    await expect(migrate('down')).resolves.toHaveProperty('code', 0);
-  });
-
-  it('exits 1 and names a migration that fails', async () => {
-    await database.db
-      .collection('trainingplans')
-      .insertOne({ id: 'boulder-v6-v7-12wk', name: 'Other' });
-
-    await expect(migrate('up')).resolves.toEqual({
-      code: 1,
-      output: expect.stringContaining(`${PLAN_MIGRATION} failed`),
-    });
-
-    expect(await countEntries()).toBe(0);
-  });
-
-  it.each([
-    [[]],
-    [['rolback']],
-    [['up', 'down']],
-    [['up', '--yes']],
-    [['down', '--force']],
-  ])('rejects the arguments %j with its usage', async (args) => {
-    await expect(migrate(...args)).resolves.toEqual({
-      code: 1,
-      output: expect.stringContaining('Usage:'),
-    });
-
-    expect(await database.db.listCollections().toArray()).toEqual([]);
-  });
-
-  it('exits 1 without a DATABASE_ENDPOINT', async () => {
-    await expect(
-      run('node', ['dist/migrate.js', 'status'], '')
-    ).resolves.toEqual({
-      code: 1,
-      output: expect.stringContaining('DATABASE_ENDPOINT'),
-    });
-  });
-
-  it('exits 1 when the database is unreachable', async () => {
-    const endpoint = 'mongodb://127.0.0.1:1/x?serverSelectionTimeoutMS=500';
-
-    await expect(
-      run('node', ['dist/migrate.js', 'status'], endpoint)
-    ).resolves.toEqual({
-      code: 1,
-      output: expect.stringContaining('ECONNREFUSED'),
-    });
+    expect(await database.db.collection('_migrations').countDocuments()).toBe(
+      0
+    );
   });
 });
 
@@ -218,22 +136,24 @@ describe('the build', () => {
     );
 
     const loaded = await loadMigrations(
-      path.join(import.meta.dirname, 'migrations/files')
+      path.join(import.meta.dirname, 'files')
     );
     expect(manifest).toEqual(
       Object.fromEntries(loaded.map(({ id, checksum }) => [id, checksum]))
     );
   });
 
-  it('leaves specs and test utilities out', async () => {
+  it('leaves specs, test utilities and migration infrastructure out', async () => {
     const files = await fs.readdir(path.join(PACKAGE_DIR, 'dist'), {
       recursive: true,
     });
 
-    expect(files).toContain('migrate.js');
-    expect(files.filter((file) => /\.spec\.|test-utils/.test(file))).toEqual(
-      []
-    );
+    expect(files).toContain(`migrations/files/${PLAN_MIGRATION}/index.js`);
+    expect(
+      files.filter((file) =>
+        /\.spec\.|test-utils|^migrate\.js$|^migrations\/runner/.test(file)
+      )
+    ).toEqual([]);
   });
 
   it(
@@ -248,7 +168,6 @@ describe('the build', () => {
         expect.arrayContaining([
           'files/manifest.json',
           `files/${PLAN_MIGRATION}/index.js`,
-          'runner/write-manifest.js',
         ])
       );
     },

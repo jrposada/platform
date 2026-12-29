@@ -2,7 +2,8 @@ import {
   defineMigration,
   isDeepStrictEqual,
   RevertRefusedError,
-} from '../../runner/migration.ts';
+} from '@jrposada/server-migrations/migration';
+
 import { plan } from './plan.ts';
 
 /** Equal except for what every insert sets anew: `_id` and the timestamps. */

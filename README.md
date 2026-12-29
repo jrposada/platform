@@ -27,6 +27,7 @@ packages/
     database/          @jrposada/server-database
     jobs/              @jrposada/server-jobs
     logger/            @jrposada/server-logger
+    migrations/        @jrposada/server-migrations
     moonboard-sdk/     @jrposada/server-moonboard-sdk
   client/              frontend only (React, React Native)
     api/               @jrposada/client-api
@@ -45,6 +46,7 @@ packages/
   | `server-database`      | Database connection and document helpers (upsert, refs)                                                             |
   | `server-jobs`          | Redis connection and the background jobs manager                                                                    |
   | `server-logger`        | Logger and request context (trace ids)                                                                              |
+  | `server-migrations`    | Migration runner and `migrate` command; the API migration files import                                              |
   | `client-api`           | Query and mutation wrappers that refresh the token on 401/403                                                       |
   | `client-auth`          | React auth context and `useAuth`                                                                                    |
   | `contract`             | Types the API and its clients share, such as `ApiResponse`                                                          |
