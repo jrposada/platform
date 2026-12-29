@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dataMigration } from '../../test-utils/migrations.ts';
-import type { TestDatabase } from '../../test-utils/test-database.ts';
-import { createTestDatabase } from '../../test-utils/test-database.ts';
+import { dataMigration } from '../testing/migrations.ts';
+import type { TestDatabase } from '../testing/test-database.ts';
+import { createTestDatabase } from '../testing/test-database.ts';
 import { changelog } from './changelog.ts';
 import type { LoadedMigration } from './discovery.ts';
 import { acquireLock } from './lock.ts';

@@ -62,9 +62,9 @@ export default [
           patterns: [
             {
               regex:
-                '^(?!mongoose$)(?!\\.\\./\\.\\./runner/migration\\.ts$)(?!\\./(?!.*\\.\\.)).*',
+                '^(?!mongoose$)(?!@jrposada/server-migrations/migration$)(?!\\./(?!.*\\.\\.)).*',
               message:
-                "A migration imports only runner/migration.ts, the driver's types and its own folder: anything else can change after it was applied.",
+                "A migration imports only @jrposada/server-migrations/migration, the driver's types and its own folder: anything else can change after it was applied.",
             },
             {
               regex: '^mongoose$',

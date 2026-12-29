@@ -1,6 +1,6 @@
 import type { mongo } from 'mongoose';
 
-import type { MigrationType } from './migration.ts';
+import type { MigrationType } from '../migration.ts';
 
 /** One applied or incomplete migration. Reverting one deletes its entry. */
 export type ChangelogEntry = {

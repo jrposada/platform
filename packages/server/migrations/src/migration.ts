@@ -1,7 +1,11 @@
 /**
- * The only module a migration file may import, apart from its own folder and
- * the driver's types (`import type { mongo } from 'mongoose'`): an applied
- * migration must keep working when the rest of the app changes.
+ * `@jrposada/server-migrations/migration`: the only module a migration file
+ * may import, apart from its own folder and the driver's types
+ * (`import type { mongo } from 'mongoose'`): an applied migration must keep
+ * working when the rest of the app changes.
+ *
+ * A frozen API: applied migrations depend on it, so changes must stay
+ * backward compatible.
  */
 import type { mongo } from 'mongoose';
 import mongoose from 'mongoose';
@@ -52,7 +56,17 @@ export type Migration = DataMigration | SchemaMigration;
  * migration. Throw it before writing anything: the runner then treats the
  * migration as if the revert had never started.
  */
-export class RevertRefusedError extends Error {}
+export class RevertRefusedError extends Error {
+  constructor(message?: string) {
+    super(message);
+    // The runner checks this brand, not the class: see runner/revert-refused.ts.
+    Object.defineProperty(
+      this,
+      Symbol.for('@jrposada/server-migrations/RevertRefusedError'),
+      { value: true }
+    );
+  }
+}
 
 export function defineMigration<S>(
   migration: DataMigration<S>

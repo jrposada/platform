@@ -26,13 +26,14 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/*.spec.ts", "src/test-utils"],
+  "exclude": ["src/**/*.spec.ts"],
   "references": [
     { "path": "../shared" },
     { "path": "../../../packages/server/api" },
     { "path": "../../../packages/server/jobs" },
     { "path": "../../../packages/server/auth" },
     { "path": "../../../packages/server/logger" },
-    { "path": "../../../packages/server/database" }
+    { "path": "../../../packages/server/database" },
+    { "path": "../../../packages/server/migrations" }
   ]
 }

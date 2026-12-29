@@ -2,13 +2,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dataMigration, schemaMigration } from '../../test-utils/migrations.ts';
-import type { TestDatabase } from '../../test-utils/test-database.ts';
-import { createTestDatabase } from '../../test-utils/test-database.ts';
+import { RevertRefusedError } from '../migration.ts';
+import { dataMigration, schemaMigration } from '../testing/migrations.ts';
+import type { TestDatabase } from '../testing/test-database.ts';
+import { createTestDatabase } from '../testing/test-database.ts';
 import { changelog } from './changelog.ts';
 import type { LoadedMigration } from './discovery.ts';
 import type { LockTimings } from './lock.ts';
-import { RevertRefusedError } from './migration.ts';
 import { createRunner } from './runner.ts';
 
 const A = '20270101000000-a';
@@ -532,6 +532,29 @@ describe('refusing a revert', () => {
       .down({ yes: true })
       .catch(() => {});
 
+    await expect(runnerWith(refusing, dataMigration(B)).up()).resolves.toEqual([
+      B,
+    ]);
+  });
+
+  it('recognizes a RevertRefusedError from another copy of the module', async () => {
+    // What a second copy of migration.ts (src next to dist) throws.
+    const fromOtherCopy = () =>
+      Object.assign(new Error('refused by another copy'), {
+        [Symbol.for('@jrposada/server-migrations/RevertRefusedError')]: true,
+      });
+    const refusing = schemaMigration(A, {
+      down: async () => {
+        throw fromOtherCopy();
+      },
+    });
+    await runnerWith(refusing).up();
+
+    await expect(runnerWith(refusing).down({ yes: true })).rejects.toThrow(
+      /another copy/
+    );
+
+    expect(await statuses()).toEqual({ [A]: 'applied' });
     await expect(runnerWith(refusing, dataMigration(B)).up()).resolves.toEqual([
       B,
     ]);
