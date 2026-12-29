@@ -51,6 +51,7 @@ services:
       - database-node-modules:/repo/packages/server/database/node_modules
       - jobs-node-modules:/repo/packages/server/jobs/node_modules
       - logger-node-modules:/repo/packages/server/logger/node_modules
+      - migrations-node-modules:/repo/packages/server/migrations/node_modules
       - contract-node-modules:/repo/packages/contract/node_modules
       - pnpm-store:/pnpm-store
     depends_on:
@@ -154,6 +155,8 @@ volumes:
   jobs-node-modules:
     external: false
   logger-node-modules:
+    external: false
+  migrations-node-modules:
     external: false
   contract-node-modules:
     external: false

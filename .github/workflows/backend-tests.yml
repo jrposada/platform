@@ -27,14 +27,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # The mongod that mongodb-memory-server downloads. The version is set in
-      # apps/fit-log/backend/src/test-utils/mongo-global-setup.ts.
+      # packages/server/migrations/src/testing/mongo-global-setup.ts.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/mongodb-binaries
           key: mongod-${{ runner.os }}-9.0.4
 
-      # The backend and every workspace package it depends on. The migrate
-      # command's tests also build the backend and run its dist/.
+      # The backend and every workspace package it depends on, including
+      # @jrposada/server-migrations. The backend's migration tests also build
+      # it and run the migrate binary against its dist/.
       - run: pnpm --filter "@jrposada/fit-log-backend..." run build
 
       - run: pnpm --filter "@jrposada/fit-log-backend..." --no-bail --if-present run test
