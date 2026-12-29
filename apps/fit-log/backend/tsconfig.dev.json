@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.json",
+  /* Unlike the build, also checks specs. */
+  "exclude": [],
   "compilerOptions": {
     "rootDir": "../../..",
     "verbatimModuleSyntax": false,
@@ -13,6 +15,9 @@
       "@jrposada/server-logger/*": ["../../../packages/server/logger/src/*"],
       "@jrposada/server-database/*": [
         "../../../packages/server/database/src/*"
+      ],
+      "@jrposada/server-migrations/*": [
+        "../../../packages/server/migrations/src/*"
       ],
       "@jrposada/fit-log-shared/*": ["../shared/src/*"]
     }

@@ -50,4 +50,31 @@ export default [
       ],
     },
   },
+  {
+    // An allowlist, so it also covers the frontend packages above.
+    files: ['src/migrations/files/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex:
+                '^(?!mongoose$)(?!@jrposada/server-migrations/migration$)(?!\\./(?!.*\\.\\.)).*',
+              message:
+                "A migration imports only @jrposada/server-migrations/migration, the driver's types and its own folder: anything else can change after it was applied.",
+            },
+            {
+              regex: '^mongoose$',
+              allowTypeImports: true,
+              message:
+                "A migration imports only the driver's types from mongoose: models change after it was applied.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

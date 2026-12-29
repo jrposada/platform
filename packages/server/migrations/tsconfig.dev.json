@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  /* Unlike the build, also checks specs. */
+  "exclude": [],
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    /* Specs use Promise.withResolvers (ES2024), which Node 22 has. */
+    "lib": ["ES2024"]
+  }
+}
