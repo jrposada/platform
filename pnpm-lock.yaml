@@ -137,6 +137,9 @@ importers:
       '@jrposada/server-logger':
         specifier: workspace:*
         version: link:../../../packages/server/logger
+      '@jrposada/server-migrations':
+        specifier: workspace:*
+        version: link:../../../packages/server/migrations
       bullmq:
         specifier: ^6.1.1
         version: 6.1.1(ioredis@6.0.0)
@@ -7730,7 +7733,7 @@ snapshots:
   '@commitlint/is-ignored@20.5.0':
     dependencies:
       '@commitlint/types': 20.5.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@commitlint/lint@20.5.3':
     dependencies:
@@ -7998,7 +8001,7 @@ snapshots:
       prompts: 2.4.2
       resolve-from: 5.0.0
       sandbox-cli-detector: 0.2.0
-      semver: 7.8.5
+      semver: 7.8.6
       send: 0.19.2
       slugify: 1.6.9
       stacktrace-parser: 0.1.11
@@ -8037,7 +8040,7 @@ snapshots:
       debug: 4.4.3
       getenv: 2.0.0
       glob: 13.0.6
-      semver: 7.8.5
+      semver: 7.8.6
       slugify: 1.6.9
       xcode: 4.0.0
       xml2js: 0.6.0
@@ -8057,7 +8060,7 @@ snapshots:
       getenv: 2.0.0
       glob: 13.0.6
       resolve-workspace-root: 2.0.1
-      semver: 7.8.5
+      semver: 7.8.6
       slugify: 1.6.9
     transitivePeerDependencies:
       - supports-color
@@ -8104,7 +8107,7 @@ snapshots:
       ignore: 5.3.2
       minimatch: 10.2.5
       resolve-from: 5.0.0
-      semver: 7.8.5
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
@@ -8116,7 +8119,7 @@ snapshots:
       getenv: 2.0.0
       jimp-compact: 0.16.1
       parse-png: 2.1.0
-      semver: 7.8.5
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -8269,7 +8272,7 @@ snapshots:
       debug: 4.4.3
       expo-modules-autolinking: 58.0.16(typescript@6.0.3)
       resolve-from: 5.0.0
-      semver: 7.8.5
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -8829,7 +8832,7 @@ snapshots:
       debug: 4.4.3
       invariant: 2.2.4
       metro: 0.87.1
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@react-native/metro-config': 0.88.0(@babel/core@7.29.0)
     transitivePeerDependencies:
@@ -10013,7 +10016,7 @@ snapshots:
       conventional-commits-filter: 5.0.0
       handlebars: 4.7.10
       meow: 13.2.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   conventional-commits-filter@5.0.0: {}
 
@@ -12218,7 +12221,7 @@ snapshots:
     dependencies:
       hosted-git-info: 7.0.2
       proc-log: 4.2.0
-      semver: 7.8.5
+      semver: 7.8.6
       validate-npm-package-name: 5.0.1
 
   npm-run-all@4.1.5:

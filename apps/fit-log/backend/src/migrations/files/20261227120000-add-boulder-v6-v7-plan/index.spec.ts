@@ -1,15 +1,15 @@
 import path from 'node:path';
 
 import { trainingPlanSchema } from '@jrposada/fit-log-shared/models/training-plans/training-plan';
+import { RevertRefusedError } from '@jrposada/server-migrations/migration';
+import { loadMigrations } from '@jrposada/server-migrations/runner/discovery';
+import type { Runner } from '@jrposada/server-migrations/runner/runner';
+import { createRunner } from '@jrposada/server-migrations/runner/runner';
+import type { TestDatabase } from '@jrposada/server-migrations/testing/test-database';
+import { createTestDatabase } from '@jrposada/server-migrations/testing/test-database';
 import mongoose from 'mongoose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { TestDatabase } from '../../../test-utils/test-database.ts';
-import { createTestDatabase } from '../../../test-utils/test-database.ts';
-import { loadMigrations } from '../../runner/discovery.ts';
-import { RevertRefusedError } from '../../runner/migration.ts';
-import type { Runner } from '../../runner/runner.ts';
-import { createRunner } from '../../runner/runner.ts';
 import { plan } from './plan.ts';
 
 const ID = path.basename(import.meta.dirname);
