@@ -1,6 +1,7 @@
-import { describe, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { defineMigration } from './migration.ts';
+import { defineMigration, RevertRefusedError } from './migration.ts';
+import { isRevertRefusedError } from './runner/revert-refused.ts';
 
 describe('defineMigration', () => {
   it('infers the state type from up', () => {
@@ -24,5 +25,13 @@ describe('defineMigration', () => {
       },
       async down() {},
     });
+  });
+});
+
+describe('RevertRefusedError', () => {
+  it('is branded, so another copy of this module recognizes it', () => {
+    expect(isRevertRefusedError(new RevertRefusedError('x'))).toBe(true);
+    expect(isRevertRefusedError(new Error('x'))).toBe(false);
+    expect(isRevertRefusedError(undefined)).toBe(false);
   });
 });

@@ -17,7 +17,7 @@ async function lintMigration(source: string) {
 
 describe('the import rule for migration files', () => {
   it.each([
-    "import { defineMigration } from '../../runner/migration.ts';",
+    "import { defineMigration } from '@jrposada/server-migrations/migration';",
     "import { plan } from './plan.ts';",
     "import type { mongo } from 'mongoose';",
   ])('allows %s', async (source) => {
@@ -29,7 +29,8 @@ describe('the import rule for migration files', () => {
     "import fs from 'node:fs';",
     "import { TrainingPlan } from '../../../data/models/training-plan.ts';",
     "import type { ITrainingPlan } from '../../../data/models/training-plan.ts';",
-    "import { acquireLock } from './../../runner/lock.ts';",
+    "import { acquireLock } from '@jrposada/server-migrations/runner/lock';",
+    "import { defineMigration } from '../../runner/migration.ts';",
   ])('rejects %s', async (source) => {
     await expect(lintMigration(source)).resolves.toHaveLength(1);
   });

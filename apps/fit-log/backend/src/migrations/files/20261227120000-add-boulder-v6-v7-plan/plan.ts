@@ -1,4 +1,4 @@
-import { ObjectId } from '../../runner/migration.ts';
+import { ObjectId } from '@jrposada/server-migrations/migration';
 
 /**
  * Frozen: the document as it was in the dev database when this migration was
