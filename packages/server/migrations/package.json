@@ -21,6 +21,9 @@
       "default": "./dist/*.js"
     }
   },
+  "bin": {
+    "migrate": "./bin/migrate.js"
+  },
   "scripts": {
     "build": "tsc --build",
     "dev": "tsc --build --watch --preserveWatchOutput",
