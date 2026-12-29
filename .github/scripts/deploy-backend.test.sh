@@ -48,7 +48,7 @@ FROM $name:1.0.0
 ENV APP_VERSION=$1
 COPY index.js src/migrations/files/$2/index.ts
 COPY index.js dist/migrations/files/$2/index.js
-RUN node dist/migrations/runner/write-manifest.js src/migrations/files dist/migrations/files
+RUN node_modules/.bin/migrate manifest src/migrations/files dist/migrations/files
 EOF
   docker build -q -t "$name:$1" "$tmp/$1"
 }
@@ -166,7 +166,7 @@ contains() { [[ $1 == *"$2"* ]]; }
 on_server() {
   docker exec -i -w /stack "$name" bash -c '
     compose() { docker compose -f docker-compose.prod.yml --env-file .env.prod --env-file release.env "$@"; }
-    migrate() { compose run --rm --no-deps fit-log-backend node dist/migrate.js "$@"; }
+    migrate() { compose run --rm --no-deps fit-log-backend node_modules/.bin/migrate --dir dist/migrations/files "$@"; }
     '"$1" </dev/null
 }
 

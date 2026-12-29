@@ -58,7 +58,7 @@ dump="$dumps/$(date -u +%Y%m%dT%H%M%SZ)-before-$version.archive.gz"
 compose_with "$next" exec -T database mongodump --oplog --archive --gzip </dev/null > "$dump.partial"
 mv "$dump.partial" "$dump"
 
-compose_with "$next" run --rm --no-deps -T fit-log-backend node dist/migrate.js up </dev/null
+compose_with "$next" run --rm --no-deps -T fit-log-backend node_modules/.bin/migrate --dir dist/migrations/files up </dev/null
 
 mv "$next" release.env
 compose_with release.env up -d --remove-orphans
